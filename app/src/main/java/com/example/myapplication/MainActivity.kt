@@ -55,15 +55,91 @@ class MainActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.btnClear).setOnClickListener { clearDisplay() }
         findViewById<MaterialButton>(R.id.btnDelete).setOnClickListener { deleteNumber() }
         findViewById<MaterialButton>(R.id.btnEqual).setOnClickListener { compute() }
+
+        // Scientific buttons
+        findViewById<MaterialButton>(R.id.btnSin).setOnClickListener { applyUnary { Math.sin(Math.toRadians(it)) } }
+        findViewById<MaterialButton>(R.id.btnCos).setOnClickListener { applyUnary { Math.cos(Math.toRadians(it)) } }
+        findViewById<MaterialButton>(R.id.btnTan).setOnClickListener { applyUnary { Math.tan(Math.toRadians(it)) } }
+        findViewById<MaterialButton>(R.id.btnSqrt).setOnClickListener { applyUnary { Math.sqrt(it) } }
+        findViewById<MaterialButton>(R.id.btnLog).setOnClickListener { applyUnary { Math.log10(it) } }
+        findViewById<MaterialButton>(R.id.btnLn).setOnClickListener { applyUnary { Math.log(it) } }
+        findViewById<MaterialButton>(R.id.btnSquare).setOnClickListener { applyUnary { it * it } }
+        findViewById<MaterialButton>(R.id.btnPower).setOnClickListener { appendOperator("^") }
+
+        // Physics, Chemistry and Math
+        findViewById<MaterialButton>(R.id.btnPi).setOnClickListener { appendConstant(Math.PI) }
+        findViewById<MaterialButton>(R.id.btnE).setOnClickListener { appendConstant(Math.E) }
+        findViewById<MaterialButton>(R.id.btnFact).setOnClickListener { applyUnary { factorial(it) } }
+        findViewById<MaterialButton>(R.id.btnAbs).setOnClickListener { applyUnary { Math.abs(it) } }
+        
+        findViewById<MaterialButton>(R.id.btnC).setOnClickListener { appendConstant(299792458.0) }
+        findViewById<MaterialButton>(R.id.btnG).setOnClickListener { appendConstant(9.80665) }
+        findViewById<MaterialButton>(R.id.btnNA).setOnClickListener { appendConstant(6.02214076e23) }
+        findViewById<MaterialButton>(R.id.btnR).setOnClickListener { appendConstant(8.314462618) }
+    }
+
+    private fun appendConstant(value: Double) {
+        currentInput = formatResult(value)
+        updateDisplay()
+    }
+
+    private fun factorial(n: Double): Double {
+        if (n < 0 || n > 170 || n != Math.floor(n)) return Double.NaN
+        if (n == 0.0) return 1.0
+        var res = 1.0
+        for (i in 1..n.toInt()) res *= i
+        return res
+    }
+
+    private fun applyUnary(operation: (Double) -> Double) {
+        val current = currentInput.toDoubleOrNull() ?: return
+        val result = operation(current)
+        currentInput = formatResult(result)
+        updateDisplay()
+    }
+
+    private fun formatResult(result: Double): String {
+        return if (result.isNaN() || result.isInfinite()) {
+            "Error"
+        } else if (result % 1 == 0.0) {
+            result.toLong().toString()
+        } else {
+            result.toString()
+        }
     }
 
     private fun updateDisplay() {
-        tvCurrent.text = currentInput
         if (operation != null) {
-            tvPrevious.text = "$previousInput $operation"
+            tvPrevious.text = "$previousInput $operation $currentInput ="
+            tryRealTimeCompute()
         } else {
             tvPrevious.text = ""
+            tvCurrent.text = currentInput
         }
+    }
+
+    private fun tryRealTimeCompute() {
+        val prev = previousInput.toDoubleOrNull() ?: return
+        val current = currentInput.toDoubleOrNull() ?: return
+        var result = 0.0
+
+        when (operation) {
+            "+" -> result = prev + current
+            "-" -> result = prev - current
+            "×" -> result = prev * current
+            "÷" -> {
+                if (current == 0.0) {
+                    tvCurrent.text = "Error"
+                    return
+                }
+                result = prev / current
+            }
+            "%" -> result = (prev / 100) * current
+            "^" -> result = Math.pow(prev, current)
+            else -> return
+        }
+        
+        tvCurrent.text = formatResult(result)
     }
 
     private fun appendNumber(number: String) {
@@ -78,7 +154,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun appendOperator(op: String) {
         if (currentInput == "" || currentInput == "Error") return
-        if (previousInput != "") {
+        if (previousInput != "" && currentInput != "0") {
             compute()
         }
         operation = op
@@ -97,7 +173,7 @@ class MainActivity : AppCompatActivity() {
     private fun deleteNumber() {
         if (currentInput == "Error") {
             currentInput = "0"
-        } else if (currentInput.length == 1) {
+        } else if (currentInput.length <= 1) {
             currentInput = "0"
         } else {
             currentInput = currentInput.dropLast(1)
@@ -125,15 +201,12 @@ class MainActivity : AppCompatActivity() {
                 result = prev / current
             }
             "%" -> result = (prev / 100) * current
+            "^" -> result = Math.pow(prev, current)
             else -> return
         }
 
         // Format result: remove .0 if it's an integer
-        currentInput = if (result % 1 == 0.0) {
-            result.toLong().toString()
-        } else {
-            result.toString()
-        }
+        currentInput = formatResult(result)
         
         operation = null
         previousInput = ""
